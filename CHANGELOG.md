@@ -28,6 +28,13 @@ baseline (`tux32-core-1`). Dates are UTC.
   application page leads with its icon and Open. Dropping `.lexe` files on any
   window opens them (the README promised this; the current frontend had lost it).
 
+### Fixed — services
+- **`lexe service status` names the version actually running**, and says when
+  it is not the installed one (after an update, until the service restarts),
+  with the restart command. It used to probe only the CURRENT version's lease,
+  so a copy still running the old version was reported as not running at all.
+  A report, never a restart (FORMAT-0.1 Appendix A.7, decided).
+
 ### Security
 - **Small-order Ed25519 keys and R values are now rejected on every build.**
   The vendored verifier (used whenever libsodium is absent) refused only the

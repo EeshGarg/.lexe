@@ -38,7 +38,11 @@ follows below, unchanged.
   verification (§7.0.1), `integration` members (§5.7); corpus 225 cases. A
   `release-dry-run` CI job now rehearses packaging on every push.
 * A.7 remainder: Unicode normalization (0.2 question), launch refs for
-  stateless validators, session-service version drift, `build.json` vocabularies.
+  stateless validators, `build.json` vocabularies. Session-service version
+  drift is decided (a report in `lexe service status`, 2026-12-12).
+* Later work (2026-11/12): the double-click installer window and app-first
+  console (`9c41de7`), and a real drag-and-drop case in the GUI smoke test
+  (`a1758f8`).
 * ZIP64 per-entry structures now have a case (`container-zip64-entry-extra`).
   Non-canonical R has none: a signature with a non-canonical R cannot satisfy
   the verification equation in any implementation, so no case could tell a

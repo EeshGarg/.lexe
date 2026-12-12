@@ -245,10 +245,22 @@ class SystemdUserManager final : public SessionManager {
             s.detail = caps.detail;
         }
 
+        try {
+            const Registry registry(paths_);
+            if (registry.is_installed(app_id)) {
+                s.installed_version = registry.current_version(app_id);
+            }
+        } catch (const std::exception&) {
+        }
+        // EVERY installed version is probed, not only the current one. It used
+        // to be only the current one, so after an update a copy still running
+        // the old version held a lease nobody looked at, and status said
+        // "nothing - it is not running" about a running service.
+        s.running_versions = versions_in_use(paths_, app_id);
         // OUTSIDE systemd specifically: when the unit is active, the lease is
         // held by the `lexe` process systemd started, and reporting that as an
         // unsupervised copy would turn the normal case into a warning.
-        s.lexe_supervised_running = lease_held(app_id) && !s.active;
+        s.lexe_supervised_running = !s.running_versions.empty() && !s.active;
         return s;
     }
 
@@ -314,29 +326,6 @@ class SystemdUserManager final : public SessionManager {
 #endif
     }
 
-    /// Whether ANY process holds the current version's launch lease.
-    ///
-    /// The only liveness signal the runtime has — there is no pid file. Probed
-    /// by trying to take the lease exclusively and dropping it again at once: an
-    /// exclusive attempt fails exactly when someone holds it shared, and the
-    /// attempt is non-blocking, so a status query never waits on a running
-    /// application.
-    bool lease_held(const std::string& app_id) const {
-        try {
-            const Registry registry(paths_);
-            if (!registry.is_installed(app_id)) return false;
-            const std::string version = registry.current_version(app_id);
-            const std::unique_ptr<OperationLockManager> locks =
-                make_lock_manager(paths_);
-            return !locks->try_lock_version_for_gc(app_id, version).has_value();
-        } catch (const std::exception&) {
-            // A liveness probe must never be the thing that fails a status
-            // report. Unknown reads as "not detected", and everything else in
-            // the state is still worth showing.
-            return false;
-        }
-    }
-
     /// Record the unit alongside the other durable integration artifacts, so
     /// `lexe doctor` can name it and uninstall knows to remove it.
     void record(const std::string& app_id, const fs::path& path) const {
@@ -383,6 +372,29 @@ class SystemdUserManager final : public SessionManager {
 };
 
 } // namespace
+
+std::vector<std::string> versions_in_use(const Paths& paths,
+                                         const std::string& app_id) {
+    std::vector<std::string> out;
+    try {
+        const Registry registry(paths);
+        if (!registry.is_installed(app_id)) return out;
+        const std::unique_ptr<OperationLockManager> locks = make_lock_manager(paths);
+        for (const std::string& version : registry.installed_versions(app_id)) {
+            // Probed by trying to take the lease exclusively and dropping it at
+            // once: the attempt fails exactly when someone holds it shared, and
+            // it is non-blocking, so a status query never waits on a running
+            // application. There is no pid file; the lease IS the liveness
+            // signal.
+            if (!locks->try_lock_version_for_gc(app_id, version).has_value()) {
+                out.push_back(version);
+            }
+        }
+    } catch (const std::exception&) {
+        out.clear();
+    }
+    return out;
+}
 
 std::unique_ptr<SessionManager> make_session_manager(const Paths& paths) {
     return std::make_unique<SystemdUserManager>(paths);

@@ -229,3 +229,11 @@ journalctl --user -u lexe-org.example.daemon -f
 enabled and is active, **and** whether a `.LEXE`-supervised copy is running
 outside systemd. Those can disagree, and when they do, that is the thing you need
 to be told.
+
+It also names the version that is **actually running**, from the launch leases of
+every installed version, beside the installed one. After an update the two differ
+until the service restarts (§5), and status says so with the restart command —
+`Running version: 1.0.0`, `Installed version: 2.0.0`, and a note — instead of
+reporting a healthy service that is silently on the old build. (`--json` carries
+`installedVersion`, `runningVersions` and `runningStaleVersion`.) It reports and
+never restarts: that stays the user's decision.

@@ -3711,6 +3711,10 @@ int cmd_service(const std::vector<std::string>& args) {
                              {"active", st.active},
                              {"lexeSupervisedRunning",
                               st.lexe_supervised_running},
+                             {"installedVersion", st.installed_version},
+                             {"runningVersions", st.running_versions},
+                             {"runningStaleVersion",
+                              session::runs_stale_version(st)},
                              {"supervisor",
                               st.active
                                   ? "session-manager"
@@ -3750,6 +3754,28 @@ int cmd_service(const std::vector<std::string>& args) {
         }
         print_kv("  Starts at login:", st.enabled ? "yes" : "no");
         print_kv("  Running now:", st.active ? "yes" : "no");
+        if (!st.installed_version.empty()) {
+            print_kv("  Installed version:", st.installed_version);
+        }
+        if (!st.running_versions.empty()) {
+            std::string running;
+            for (const std::string& v : st.running_versions) {
+                if (!running.empty()) running += ", ";
+                running += v;
+            }
+            print_kv("  Running version:", running);
+        }
+        if (session::runs_stale_version(st)) {
+            // A REPORT, not a restart (FORMAT-0.1 Appendix A.7): replacing a
+            // running service's program because a file changed is the user's
+            // call. What the runtime owes them is not to call it healthy.
+            std::cout << "  Note: the running copy is not the installed "
+                         "version. It switches to "
+                      << st.installed_version
+                      << " the next time it starts:\n"
+                         "        systemctl --user restart "
+                      << st.unit_name << "\n";
+        }
         if (st.active && st.lexe_supervised_running) {
             std::cout << "  Note: a lexe-supervised copy also appears to hold "
                          "the version lease.\n";

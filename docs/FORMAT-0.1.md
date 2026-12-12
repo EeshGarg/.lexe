@@ -1809,6 +1809,9 @@ bidi-formatting characters are rejected (§5.2; corpus `field-name-*`,
 `desktopEntry` is an ignored unknown member (§5.7).
 And *`updates.manifest` at verification time* — anything but https://, file://
 or a path fails verification (§7.0.1; corpus `updates-manifest-*`).
+And *a session-managed service whose program is replaced underneath it* — a
+report, not a restart: `lexe service status` names the running and installed
+versions and says when they differ (docs/SERVICES.md §8).
 
 Recorded rather than resolved, because each needs a decision this freeze does
 not force. None affects whether a conforming implementation can read a 0.1
@@ -1819,5 +1822,4 @@ package.
 | Is execution-chain layer **order** normative? §5.5 says `fex+proton` "is not a chain", and nothing checks it. Order is a naming convention today | Resolving it toward "normative" would change which packages are valid, so it needs the compatibility work first |
 | **Launch references and a stateless validator.** §9.8.1 requires refusing a reference not signed by this machine's launch key; a validator with no such key cannot decide it | Likely answer: report "unverifiable here", never OK — needs wording |
 | **Unicode normalization.** §2.1 compares bytes, so NFC/NFD-equivalent paths are distinct and both valid in 0.1. They alias on a normalizing filesystem exactly as ASCII case pairs alias on a folding one | Rejecting them changes which packages are valid; 0.2 question |
-| **A session-managed service whose program is replaced underneath it.** `ExecStart` is version-independent (`lexe run <id> --wait`), so after an update the unit keeps executing the OLD version until something unrelated restarts it, at which point it silently switches — and `service status` reports it healthy throughout | §9.4 permits this (it forbids disturbing a running version) and §5.6 says detaching is not supervision, but neither covers the case where the runtime IS the supervisor and the program changed. The likely answer is a REPORT rather than a restart — `service status` saying "running 1.0.0, installed version is 2.0.0" — because restarting a service because a file changed is a policy decision that belongs to the user. Recorded as open rather than decided quietly |
 | `build.json` vocabularies: legal values of `hostIsa`, `approval.authority`, and a timestamp grammar | All three are free strings today. Tightening them is POLICY work, not format work |

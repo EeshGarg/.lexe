@@ -21,6 +21,10 @@
 #include "lexe/integration/integration.hpp"
 #include "lexe/integration/session.hpp"
 #include "lexe/integration/session_manager.hpp"
+#include "lexe/install/installer.hpp"
+#include "lexe/package/crypto.hpp"
+#include "lexe/state/lock.hpp"
+#include "lexe/state/registry.hpp"
 #include "lexe/package/manifest.hpp"
 
 #include <filesystem>
@@ -589,6 +593,59 @@ TEST_CASE("a non-service is refused before any unit is written") {
     CHECK_THROWS_AS(manager->enable(gui, "/usr/bin/lexe", false), lexe::Error);
     INFO("a refusal must leave nothing behind");
     CHECK_FALSE(fs::exists(fs::path(session::unit_path(paths, gui.id))));
+}
+
+TEST_CASE("status names the version actually running, and says when it is stale") {
+    // FORMAT-0.1 Appendix A.7, decided: after an update a running service
+    // keeps executing the version it started with, and status used to report
+    // it healthy throughout — worse, it probed only the CURRENT version's
+    // lease, so a copy running the old one read as "not running" at all.
+    test::TempLexeHome home;
+    const fs::path work = test::unique_temp_dir("lexe-svc-drift-");
+    const crypto::KeyPair key = crypto::generate_keypair();
+    const Paths paths = Paths::detect();
+
+    test::TestAppSpec spec;
+    spec.id = "com.example.drift";
+    spec.architectures = {host_architecture()};
+    spec.version = "1.0.0";
+    const fs::path v1 = test::make_test_package(work, key, spec);
+    spec.version = "2.0.0";
+    const fs::path v2 = test::make_test_package(work, key, spec);
+
+    InstallOptions opts;
+    opts.explicit_trust = true;
+    opts.desktop_integration = false;
+    Installer installer(paths);
+    installer.install(v1, opts);
+
+    const std::unique_ptr<session::SessionManager> manager =
+        session::make_session_manager(paths);
+    CHECK(manager->state(spec.id).running_versions.empty());
+
+    {
+        // 1.0.0 is "running": its launch lease is held, as a live process holds it.
+        const std::unique_ptr<OperationLockManager> locks = make_lock_manager(paths);
+        const LaunchLease running =
+            locks->acquire_launch_lease(spec.id, "1.0.0", WaitPolicy::none());
+
+        session::SessionState st = manager->state(spec.id);
+        CHECK(st.running_versions == std::vector<std::string>{"1.0.0"});
+        CHECK_FALSE(session::runs_stale_version(st));
+
+        installer.install(v2, opts); // the update, while 1.0.0 runs
+        st = manager->state(spec.id);
+        CHECK(st.installed_version == "2.0.0");
+        CHECK(st.running_versions == std::vector<std::string>{"1.0.0"});
+        CHECK(session::runs_stale_version(st));
+        // And it is NOT "not running": the old probe looked only at 2.0.0.
+        if (!st.active) CHECK(st.lexe_supervised_running);
+    }
+    // The old copy exits: nothing running, nothing stale.
+    const session::SessionState after = manager->state(spec.id);
+    CHECK(after.running_versions.empty());
+    CHECK_FALSE(session::runs_stale_version(after));
+    fs::remove_all(work);
 }
 
 } // TEST_SUITE

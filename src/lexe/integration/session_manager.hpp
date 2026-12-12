@@ -54,7 +54,30 @@ struct SessionState {
     std::string unit_name;
     std::string unit_path;
     std::string detail;          // systemd's own words when it has any
+    /// The installed (current) version, "" when not installed.
+    std::string installed_version;
+    /// The versions some process is running RIGHT NOW, by their launch leases.
+    /// After an update a service keeps executing the version it started with
+    /// until something restarts it (`ExecStart` is version-independent), so
+    /// this can differ from `installed_version` — FORMAT-0.1 Appendix A.7,
+    /// decided as a REPORT: restarting a service because a file changed is
+    /// the user's decision, not the runtime's.
+    std::vector<std::string> running_versions;
 };
+
+/// The versions of `app_id` whose launch lease is held by some process, in
+/// installed order. Never throws: a liveness probe must not fail a status
+/// report, so an unreadable registry reads as "none detected".
+std::vector<std::string> versions_in_use(const Paths& paths,
+                                         const std::string& app_id);
+
+/// A copy is running a version other than the installed one.
+inline bool runs_stale_version(const SessionState& s) {
+    for (const std::string& v : s.running_versions) {
+        if (v != s.installed_version) return true;
+    }
+    return false;
+}
 
 class SessionManager {
   public:
