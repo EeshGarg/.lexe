@@ -1023,4 +1023,19 @@ TEST_CASE("friendly times") {
               "exit code 3"));
 }
 
+TEST_CASE("settings choices are shown by name, never as their stored tokens") {
+    CHECK(lexe::ui::setting_choice_label("theme", "system") == "Follow system");
+    CHECK(lexe::ui::setting_choice_label("theme", "dark") == "Dark");
+    CHECK(lexe::ui::setting_choice_label("updateCheck", "manual") == "When I ask");
+    CHECK(lexe::ui::setting_choice_label("updateCheck", "never") == "Never");
+    // Every offered choice has a label distinct from its token, so nothing on
+    // screen is a raw config value.
+    for (const char* key : {"theme", "updateCheck"}) {
+        for (const std::string& value : lexe::ui::setting_choices(key)) {
+            CAPTURE(value);
+            CHECK(lexe::ui::setting_choice_label(key, value) != value);
+        }
+    }
+}
+
 } // TEST_SUITE("ui")

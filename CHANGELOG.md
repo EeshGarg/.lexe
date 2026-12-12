@@ -27,6 +27,12 @@ baseline (`tux32-core-1`). Dates are UTC.
   "last opened 5 minutes ago" instead of ISO timestamps; one card style; the
   application page leads with its icon and Open. Dropping `.lexe` files on any
   window opens them (the README promised this; the current frontend had lost it).
+- The uninstall button names what it does: "Uninstall…" for the safe choice,
+  and a red "Purge everything…" only when you have chosen to delete your data
+  (both read "Remove…" in one style before). Settings show choices by name
+  ("Follow system", "When I ask") instead of their stored tokens, and the
+  application page's section list uses the same accent-bar selection as the
+  navigation pane instead of GTK's solid fill.
 
 ### Security — launch references (FORMAT-0.1 §9.8.1)
 - **A launch reference made on another machine is refused everywhere, not only

@@ -1074,6 +1074,23 @@ inline std::vector<std::string> setting_choices(const std::string& key) {
     return {};
 }
 
+/// What a choice is CALLED on screen. The stored value stays the persisted
+/// token (`lexe config set theme dark` and this combo are one setting); the
+/// window used to show the tokens themselves — "system", "manual".
+inline std::string setting_choice_label(const std::string& key,
+                                        const std::string& value) {
+    if (key == "theme") {
+        if (value == "system") return "Follow system";
+        if (value == "light") return "Light";
+        if (value == "dark") return "Dark";
+    }
+    if (key == "updateCheck") {
+        if (value == "manual") return "When I ask";
+        if (value == "never") return "Never";
+    }
+    return value;
+}
+
 inline bool setting_is_boolean(const std::string& key) {
     return key == "developerMode" || key == "diagnostics";
 }
@@ -1208,6 +1225,7 @@ struct Ui {
     GtkWidget* error_details_view = nullptr;
     GtkWidget* wait_check = nullptr;
     GtkWidget* uninstall_radios[2] = {nullptr, nullptr};
+    GtkWidget* uninstall_button = nullptr;
 
     lexe::Paths paths;
     bool paths_ok = false;
@@ -2969,12 +2987,29 @@ void on_error_retry_clicked(GtkButton*, gpointer data) {
     start_launch(ui, action->a);
 }
 
+/// The button says which removal it performs, and only the one that deletes
+/// your data looks destructive. It used to read "Remove…" in the same style
+/// for both, so the irreversible choice looked exactly like the safe one.
+void style_uninstall_button(Ui* ui) {
+    GtkWidget* button = ui->uninstall_button;
+    if (button == nullptr) return;
+    const bool purge = ui->uninstall_mode == 1;
+    gtk_button_set_label(GTK_BUTTON(button),
+                         purge ? "Purge everything…" : "Uninstall…");
+    if (purge) {
+        style::add_class(button, "lexe-destructive");
+    } else {
+        style::remove_class(button, "lexe-destructive");
+    }
+}
+
 void on_uninstall_mode_toggled(GtkToggleButton* toggle, gpointer data) {
     Action* action = action_of(data);
     Ui* ui = action->ui;
     if (ui->building) return;
     if (gtk_toggle_button_get_active(toggle) == TRUE) {
         ui->uninstall_mode = action->n;
+        style_uninstall_button(ui); // in place: no rebuild mid-signal
     }
     // Deliberately no refresh(): every option and its description is already
     // on screen, and rebuilding here would destroy the radio group while GTK
@@ -3015,8 +3050,10 @@ void on_setting_combo_changed(GtkComboBox* combo, gpointer data) {
     Action* action = action_of(data);
     Ui* ui = action->ui;
     if (ui->building) return;
-    gchar* value = gtk_combo_box_text_get_active_text(GTK_COMBO_BOX_TEXT(combo));
-    if (value == nullptr) return;
+    // The ID column carries the persisted token; the text is only its label.
+    const gchar* id = gtk_combo_box_get_active_id(combo);
+    if (id == nullptr) return;
+    gchar* value = g_strdup(id);
     try {
         lexe::Settings settings = ui->settings;
         settings.set(action->a, value);
@@ -3025,8 +3062,8 @@ void on_setting_combo_changed(GtkComboBox* combo, gpointer data) {
         // Act on it, not just record it. The theme is the one key whose whole
         // effect is on this window.
         if (action->a == "theme") apply_theme(ui, value);
-        set_status(ui, lexe::ui::setting_title(action->a) + " set to " + value +
-                           ".");
+        set_status(ui, lexe::ui::setting_title(action->a) + " set to " +
+                           lexe::ui::setting_choice_label(action->a, value) + ".");
     } catch (const std::exception& e) {
         set_status(ui, std::string("Could not save the setting: ") + e.what());
     }
@@ -3808,7 +3845,8 @@ void build_uninstall_section(Ui* ui, GtkWidget* box,
     GtkWidget* remove = add_button(row, "Remove…",
                                    G_CALLBACK(on_uninstall_clicked), ui,
                                    record.id, name);
-    style_class(remove, "destructive-action");
+    ui->uninstall_button = remove;
+    style_uninstall_button(ui);
     add_button(row, "Cancel", G_CALLBACK(on_nav_clicked), ui, "apps");
 
     // Reclaiming old versions is storage management, not removal, so it gets
@@ -3963,8 +4001,9 @@ void build_settings_page(Ui* ui) {
                 lexe::ui::setting_choices(key);
             int active = 0;
             for (std::size_t i = 0; i < choices.size(); ++i) {
-                gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo),
-                                               choices[i].c_str());
+                gtk_combo_box_text_append(
+                    GTK_COMBO_BOX_TEXT(combo), choices[i].c_str(),
+                    lexe::ui::setting_choice_label(key, choices[i]).c_str());
                 if (choices[i] == current) active = static_cast<int>(i);
             }
             gtk_combo_box_set_active(GTK_COMBO_BOX(combo), active);
@@ -4057,6 +4096,7 @@ void refresh(Ui* ui) {
     ui->wait_check = nullptr;
     ui->uninstall_radios[0] = nullptr;
     ui->uninstall_radios[1] = nullptr;
+    ui->uninstall_button = nullptr;
 
     if (ui->page != "home" && ui->page != "install" && ui->page != "apps" &&
         ui->page != "app" && ui->page != "settings") {

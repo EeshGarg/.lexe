@@ -202,6 +202,14 @@ button.lexe-destructive:disabled { background-color: #404040; color: #7a7a7a; bo
 button.lexe-link { background-color: transparent; border: none; color: @lexe_accent; min-width: 0; padding: 5px 4px; }
 button.lexe-link:hover { text-decoration: underline; background-color: transparent; }
 
+/* The application page's section list (a GtkStackSidebar) in the same
+   language as the navigation pane: an accent bar for "you are here", not
+   GTK's solid selection fill, which made one window look like two toolkits. */
+stacksidebar row { padding: 7px 10px; border-left: 3px solid transparent; }
+stacksidebar row:hover { background-color: #353535; }
+stacksidebar row:selected { background-color: #3a3a3a; color: @lexe_text; border-left: 3px solid @lexe_accent; font-weight: 600; }
+stacksidebar row:selected label { color: @lexe_text; }
+
 .lexe-mono { font-family: monospace; font-size: 12px; }
 )CSS";
     }
@@ -334,6 +342,14 @@ button.lexe-destructive:hover { background-color: #d13438; }
 button.lexe-destructive:disabled { background-color: #e5e5e5; color: #a0a0a0; border-color: @lexe_border; }
 button.lexe-link { background-color: transparent; border: none; color: @lexe_accent; min-width: 0; padding: 5px 4px; }
 button.lexe-link:hover { text-decoration: underline; background-color: transparent; }
+
+/* The application page's section list (a GtkStackSidebar) in the same
+   language as the navigation pane: an accent bar for "you are here", not
+   GTK's solid selection fill, which made one window look like two toolkits. */
+stacksidebar row { padding: 7px 10px; border-left: 3px solid transparent; }
+stacksidebar row:hover { background-color: #ededed; }
+stacksidebar row:selected { background-color: #e8e8e8; color: @lexe_text; border-left: 3px solid @lexe_accent; font-weight: 600; }
+stacksidebar row:selected label { color: @lexe_text; }
 
 .lexe-mono { font-family: monospace; font-size: 12px; }
 )CSS";
