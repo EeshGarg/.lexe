@@ -1527,6 +1527,15 @@ arguments, so the worst outcome was starting an application the user already had
 in its normal configuration, which anyone able to write that file could have done
 with a desktop entry instead. It did not affect the target's trust binding.
 
+This binds every surface that reports a verdict, not only the one that launches:
+a verifier on a machine whose launch key did not sign the reference MUST report
+it as refused, not as verified (the reference implementation's `lexe verify`
+exits 7, the trust-refusal code, and its double-click handler explains the
+refusal instead of launching). A verifier that holds **no** machine launch key —
+a stateless validator, a repository gate — cannot decide the question at all,
+and MUST report the reference as *unverifiable here*, never as OK; it may still
+report the format violations it finds. *(Decided from Appendix A.7.)*
+
 It is specified anyway, for the reason that generalises: reporting an artifact as
 verified when the only thing its signature could attest was never checked tells a
 user, or a repository gate, something untrue. And if a later version lets a
@@ -1809,7 +1818,9 @@ bidi-formatting characters are rejected (§5.2; corpus `field-name-*`,
 `desktopEntry` is an ignored unknown member (§5.7).
 And *`updates.manifest` at verification time* — anything but https://, file://
 or a path fails verification (§7.0.1; corpus `updates-manifest-*`).
-And *a session-managed service whose program is replaced underneath it* — a
+And *launch references and a stateless validator* — refused where a launch key
+exists but did not sign it, "unverifiable here" where none exists, never OK
+(§9.8.1). And *a session-managed service whose program is replaced underneath it* — a
 report, not a restart: `lexe service status` names the running and installed
 versions and says when they differ (docs/SERVICES.md §8).
 
@@ -1820,6 +1831,5 @@ package.
 | Question | Why it is open |
 |---|---|
 | Is execution-chain layer **order** normative? §5.5 says `fex+proton` "is not a chain", and nothing checks it. Order is a naming convention today | Resolving it toward "normative" would change which packages are valid, so it needs the compatibility work first |
-| **Launch references and a stateless validator.** §9.8.1 requires refusing a reference not signed by this machine's launch key; a validator with no such key cannot decide it | Likely answer: report "unverifiable here", never OK — needs wording |
 | **Unicode normalization.** §2.1 compares bytes, so NFC/NFD-equivalent paths are distinct and both valid in 0.1. They alias on a normalizing filesystem exactly as ASCII case pairs alias on a folding one | Rejecting them changes which packages are valid; 0.2 question |
 | `build.json` vocabularies: legal values of `hostIsa`, `approval.authority`, and a timestamp grammar | All three are free strings today. Tightening them is POLICY work, not format work |

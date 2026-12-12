@@ -9,7 +9,12 @@ python3 lexe_conformance.py --json PACKAGE.lexe   # machine-readable report
 ```
 
 Exit codes: `0` conformant, `1` violations, `2` the package could not be read
-at all.
+at all, `3` a processing limit was reached (not a format verdict), `4`
+**unverifiable here**: the format is sound but validity depends on something
+this validator does not hold. Today that is exactly one case — a launch
+reference (`role: "launch"`), which FORMAT-0.1 §9.8.1 makes valid only on the
+machine whose launch key signed it. A stateless validator has no such key, so
+it reports the reference as `"verdict": "unverifiable-here"` and never as OK.
 
 ## Why it exists
 

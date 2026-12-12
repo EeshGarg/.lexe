@@ -28,6 +28,15 @@ baseline (`tux32-core-1`). Dates are UTC.
   application page leads with its icon and Open. Dropping `.lexe` files on any
   window opens them (the README promised this; the current frontend had lost it).
 
+### Security — launch references (FORMAT-0.1 §9.8.1)
+- **A launch reference made on another machine is refused everywhere, not only
+  by `lexe open`.** `lexe verify` printed "verification: OK" for one (now:
+  "REFUSED HERE", exit 7; `--json` keeps `ok` as the §6 verdict and adds
+  `accepted: false`), and the double-click installer LAUNCHED it (now: an
+  explanation and no launch). The independent validator, which holds no launch
+  key, reports such a reference as "unverifiable here" (exit 4), never OK.
+  Appendix A.7's last runtime question, decided.
+
 ### Fixed — services
 - **`lexe service status` names the version actually running**, and says when
   it is not the installed one (after an update, until the service restarts),

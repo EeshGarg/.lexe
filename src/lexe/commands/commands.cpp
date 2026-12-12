@@ -2120,6 +2120,8 @@ int cmd_verify(const std::vector<std::string>& args) {
     // still refuse this package (exit 7) over LOCAL trust state. The verdict and
     // the exit code below are unchanged by this — it is reported separately.
     std::optional<LocalInstallConflict> conflict;
+    bool foreign_reference = false;
+    std::string reference_target;
     std::error_code fec;
     if (fs::is_regular_file(file, fec)) {
         try {
@@ -2128,6 +2130,15 @@ int cmd_verify(const std::vector<std::string>& args) {
             fp = key_fingerprint(m.decoded_public_key());
             // Only for a package that verified; a §6 failure is the whole story.
             if (report.ok()) conflict = local_install_conflict(m);
+            // FORMAT-0.1 §9.8.1: a launch reference's signature claims only
+            // "this machine made me". One made elsewhere MUST NOT be reported
+            // as verified — `lexe open` already refused it; verify said OK.
+            if (report.ok() && m.role == PackageRole::Launch &&
+                !launch_reference_is_local(Paths::detect(), m,
+                                           m.publisher_public_key)) {
+                foreign_reference = true;
+                reference_target = m.launch_application_id;
+            }
         } catch (const Error&) {
         }
     }
@@ -2150,6 +2161,17 @@ int cmd_verify(const std::vector<std::string>& args) {
         // package and must keep meaning exactly that.
         if (conflict.has_value()) {
             j["localTrust"] = local_install_conflict_json(*conflict);
+        }
+        if (foreign_reference) {
+            // `ok` stays the §6 verdict on the bytes; `accepted` is whether
+            // THIS machine accepts the artifact, which for a launch reference
+            // is a different question with a different answer.
+            j["accepted"] = false;
+            j["launchReference"] = {
+                {"local", false},
+                {"detail", "this launch reference was made on another machine; "
+                           "its signature attests only local provenance "
+                           "(FORMAT-0.1 §9.8.1)"}};
         }
         ordered_json stages = ordered_json::array();
         for (const VerificationStage& stage : report.stages) {
@@ -2180,7 +2202,16 @@ int cmd_verify(const std::vector<std::string>& args) {
                       << std::left << std::setw(18) << stage.name << " "
                       << util::display_safe(stage.detail) << "\n";
         }
-        if (report.ok()) {
+        if (report.ok() && foreign_reference) {
+            std::cout << "verification: REFUSED HERE (a launch reference made "
+                         "on another machine)\n"
+                         "hint: a launch reference is a local shortcut; its "
+                         "signature says only \"the machine\n"
+                         "      that made me made me\". Install the application "
+                         "package here, or recreate\n"
+                         "      the shortcut with `lexe launch-ref "
+                      << util::display_safe(reference_target) << "`.\n";
+        } else if (report.ok()) {
             std::cout << "verification: OK (signature valid, Ed25519)\n";
             if (fp.has_value()) {
                 std::cout << "signing key fingerprint: " << fp->grouped << "\n";
@@ -2245,6 +2276,7 @@ int cmd_verify(const std::vector<std::string>& args) {
         failure != nullptr && failure->category == FailureCategory::NotFound) {
         return 4;
     }
+    if (report.ok() && foreign_reference) return 7; // a local trust refusal
     return report.ok() ? 0 : 3;
 }
 

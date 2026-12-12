@@ -127,6 +127,11 @@ class Report:
         self.package = package
         self.violations = []
         self.skipped = []
+        # A question this validator CANNOT decide, as distinct from a check it
+        # skipped: §9.8.1 makes a launch reference's validity depend on the
+        # verifying machine's launch key, which a stateless validator does not
+        # have. Such a package is never reported OK here (exit 4).
+        self.undecidable = None
 
     def add(self, code, where, expected, observed, spec, severity="error"):
         self.violations.append(
@@ -154,6 +159,10 @@ class Report:
         return {
             "package": self.package,
             "conformant": self.conformant,
+            "verdict": ("not-conformant" if not self.conformant else
+                        "unverifiable-here" if self.undecidable else
+                        "conformant"),
+            "undecidable": self.undecidable,
             "violations": self.violations,
             "skipped": self.skipped,
         }
@@ -2129,6 +2138,15 @@ def validate(path):
     check_signatures(c, rep, facts, manifest_raw, hashes_raw)
     check_hashes(c, rep, hashes_raw)
     check_payload_role(c, rep, facts)
+    if facts is not None and facts.role == "launch":
+        rep.undecidable = {
+            "check": "launch-reference-provenance",
+            "reason": "a launch reference is valid only on the machine whose "
+                      "launch key signed it (§9.8.1); this validator holds no "
+                      "machine launch key, so it cannot say this one is "
+                      "acceptable anywhere -- only that its format is sound",
+            "spec": "§9.8.1",
+        }
     return rep
 
 
@@ -2147,7 +2165,14 @@ def render_text(rep):
         lines.append("  [SKIPPED] %s  (%s)" % (s["check"], s["spec"]))
         lines.append("      reason:   %s" % s["reason"])
     lines.append("")
-    verdict = "CONFORMANT" if rep.conformant else "NOT CONFORMANT"
+    if rep.conformant and rep.undecidable:
+        lines.append("  [UNDECIDABLE] %s  (%s)" % (rep.undecidable["check"],
+                                                   rep.undecidable["spec"]))
+        lines.append("      reason:   %s" % rep.undecidable["reason"])
+        lines.append("")
+        verdict = "UNVERIFIABLE HERE (format sound)"
+    else:
+        verdict = "CONFORMANT" if rep.conformant else "NOT CONFORMANT"
     lines.append("%s: %d violation(s), %d warning(s), %d check(s) skipped"
                  % (verdict, len(errors), len(warnings), len(rep.skipped)))
     return "\n".join(lines)
@@ -2219,7 +2244,9 @@ def main(argv=None):
         sys.stdout.write("\n")
     else:
         print(render_text(rep))
-    return 0 if rep.conformant else 1
+    if not rep.conformant:
+        return 1
+    return 4 if rep.undecidable else 0
 
 
 if __name__ == "__main__":

@@ -1700,4 +1700,39 @@ TEST_CASE("analyze reports dependency classification and compatibility") {
     CHECK(run_cli({"analyze", text.string()}).exit_code != 0);
 }
 
+TEST_CASE("verify refuses a launch reference made on another machine (FORMAT §9.8.1)") {
+    // `lexe open` refused a foreign launch reference; `lexe verify` said
+    // "verification: OK" about the same file, and the double-click handler
+    // launched it. The rule binds every surface that reports a verdict.
+    test::TempLexeHome home;
+    TempWorkDir work;
+    const crypto::KeyPair key = test::make_keypair();
+    const fs::path pkg = make_versioned_package(work.dir, key, "1.0.0");
+    REQUIRE(run_cli({"install", pkg.string(), "--yes"}).exit_code == 0);
+    const fs::path ref = work.dir / "shortcut.lexe";
+    REQUIRE(run_cli({"launch-ref", kId, "-o", ref.string()}).exit_code == 0);
+
+    // Here, where this machine's launch key signed it: verified.
+    const auto local = run_cli({"verify", ref.string()});
+    CHECK(local.exit_code == 0);
+    CHECK(contains(local.stdout_text, "verification: OK"));
+
+    {
+        // Another machine: another LEXE_HOME, so another launch key.
+        test::TempLexeHome elsewhere;
+        const auto foreign = run_cli({"verify", ref.string()});
+        CHECK(foreign.exit_code == 7);
+        CHECK_FALSE(contains(foreign.stdout_text, "verification: OK"));
+        CHECK(contains(foreign.stdout_text, "REFUSED HERE"));
+        CHECK(contains(foreign.stdout_text, kId)); // the hint names the app
+
+        const auto j = run_cli({"verify", ref.string(), "--json"});
+        CHECK(j.exit_code == 7);
+        const nlohmann::json doc = nlohmann::json::parse(j.stdout_text);
+        CHECK(doc.at("ok") == true);        // the bytes are a sound package...
+        CHECK(doc.at("accepted") == false); // ...that this machine refuses
+        CHECK(doc.at("launchReference").at("local") == false);
+    }
+}
+
 } // TEST_SUITE("cli")

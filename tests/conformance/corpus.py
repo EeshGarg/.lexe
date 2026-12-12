@@ -1376,8 +1376,12 @@ def _launch(**over):
     return m
 
 
-case("role-launch-valid", "§5.4", "accept",
-     "a launch reference: no payload, a target application id, fixed own id",
+case("role-launch-valid", "§9.8.1", "reject",
+     "a well-formed launch reference signed by the CORPUS key, which is no "
+     "verifying machine's launch key: §9.8.1 says it MUST NOT be reported as "
+     "verified there (lexe verify: refused, exit 7; the validator: "
+     "unverifiable here, exit 4). Its format is exercised by the reject "
+     "cases below, which each break one structural rule",
      _launch())
 case("role-launch-with-payload", "§6.7", "reject",
      "a launch reference must carry no payload entries",

@@ -37,9 +37,10 @@ follows below, unchanged.
   display text in `name`/`publisher.name` (§5.2), `updates.manifest` at
   verification (§7.0.1), `integration` members (§5.7); corpus 225 cases. A
   `release-dry-run` CI job now rehearses packaging on every push.
-* A.7 remainder: Unicode normalization (0.2 question), launch refs for
-  stateless validators, `build.json` vocabularies. Session-service version
-  drift is decided (a report in `lexe service status`, 2026-12-12).
+* A.7 remainder: Unicode normalization (a 0.2 question) and `build.json`
+  vocabularies (policy). Decided 2026-12-12: session-service version drift (a
+  report in `lexe service status`) and launch references away from home
+  (refused by `verify` and the GUI; "unverifiable here" in the validator).
 * Later work (2026-11/12): the double-click installer window and app-first
   console (`9c41de7`), and a real drag-and-drop case in the GUI smoke test
   (`a1758f8`).

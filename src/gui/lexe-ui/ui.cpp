@@ -2463,6 +2463,19 @@ void installer_render(InstallerWin* w) {
                               w->app_id + " isn't installed",
                               lexe::ui::missing_launch_target_text(w->app_id));
         installer_button(w, "Close", installer_close, "lexe-primary");
+    } else if (w->stage == "launch-foreign") {
+        title = "Shortcut from another computer";
+        installer_center_mark(
+            w, "✕", "lexe-fail-mark", "This shortcut wasn't made on this computer",
+            "A .lexe shortcut only opens an app on the computer that created it "
+            "— its signature says nothing more than that. This one came from "
+            "somewhere else, so Lexe won't act on it.\n\nTo use " + w->app_id +
+                " here, install its application package. If it is already "
+                "installed, open it from your applications menu or from Lexe.");
+        installer_button(w, "Close", installer_close, "lexe-primary");
+        if (is_installed(w->ui->paths, w->app_id)) {
+            installer_button(w, "Show in Lexe", installer_manage, nullptr);
+        }
     } else if (w->stage == "launch-failed") {
         title = w->launch_title;
         installer_center_mark(w, "✕", "lexe-fail-mark", w->launch_lines.headline,
@@ -2605,6 +2618,16 @@ void installer_apply_view(const std::shared_ptr<InstallerWin>& w) {
         // A launch reference: this is EXECUTING, not installing. No review
         // screen; start the application and get out of the way.
         w->app_id = dispatch.application_id;
+        // FORMAT-0.1 §9.8.1: a shortcut's signature claims only "this machine
+        // made me". One made anywhere else is refused, exactly as `lexe open`
+        // refuses it — this window used to launch it regardless.
+        if (!view.manifest.has_value() ||
+            !lexe::launch_reference_is_local(ui->paths, *view.manifest,
+                                             view.manifest->publisher_public_key)) {
+            w->stage = "launch-foreign";
+            installer_render(w.get());
+            return;
+        }
         if (!is_installed(ui->paths, w->app_id)) {
             w->stage = "launch-missing";
             installer_render(w.get());
