@@ -209,6 +209,64 @@ smoke "lexe-ui (markup-hostile package)" "$UI" --open "$WORK/hostile.lexe"
 # --- The builder builds every section heading at startup ----------------------
 smoke "builder (startup)" "$BUILDER"
 
+# --- Dropping a .lexe on the console opens the installer ----------------------
+# A real XDND drag, not a call into the handler: a stand-in file manager
+# (tests/gui/dnd_source.c, compiled here with the GUIs' own GTK) offers the
+# package as text/uri-list, xdotool drags it onto the console, and the
+# assertion is that an INSTALLER window maps — witnessed by xwininfo, not by
+# anything lexe-ui reports about itself. The README promised drag-and-drop for
+# releases while the frontend had silently lost it; this keeps that from
+# happening twice.
+GUI_CASES_ATTEMPTED=$((GUI_CASES_ATTEMPTED + 1))
+command -v xdotool >/dev/null 2>&1 || die "xdotool is required for the drag-and-drop case (Fedora: sudo dnf install xdotool · Debian/Ubuntu: sudo apt install xdotool)"
+CC_BIN="${CC:-cc}"
+command -v "$CC_BIN" >/dev/null 2>&1 || die "a C compiler is required to build the drag source (tests/gui/dnd_source.c)"
+# shellcheck disable=SC2046
+"$CC_BIN" -o "$WORK/dnd-source" "$REPO/tests/gui/dnd_source.c" \
+    $(pkg-config --cflags --libs gtk+-3.0) 2>"$WORK/dnd-cc.log" \
+    || { sed 's/^/    /' "$WORK/dnd-cc.log" >&2; die "could not build the drag source"; }
+dnd_log="$WORK/dnd.log"
+dnd_code=0
+MAP_TRIES="$MAP_TRIES" timeout "$TIMEOUT" xvfb-run -a -s "-screen 0 1500x900x24" sh -c '
+    src="$1"; ui="$2"; pkg="$3"
+    "$src" "$pkg" & s=$!
+    "$ui" & u=$!
+    i=0
+    console=""
+    while [ "$i" -lt "$MAP_TRIES" ] && [ -z "$console" ]; do
+        console=$(xdotool search --name "^Lexe [0-9]" 2>/dev/null | head -n1)
+        i=$((i + 1)); sleep 0.5
+    done
+    [ -n "$console" ] || { echo "no console window"; kill $s $u; exit 3; }
+    # Out from under the source (no window manager here: windows open at 0,0).
+    xdotool windowmove "$console" 400 0; sleep 1
+    xdotool mousemove 100 100 mousedown 1
+    for x in 120 160 250 400 600 800; do xdotool mousemove "$x" 300; sleep 0.2; done
+    xdotool mouseup 1
+    i=0
+    while [ "$i" -lt "$MAP_TRIES" ]; do
+        if xwininfo -root -tree 2>/dev/null | grep -q "\"Install "; then
+            echo "GUI-SMOKE: the drop opened the installer"
+            break
+        fi
+        i=$((i + 1)); sleep 0.5
+    done
+    kill $s $u 2>/dev/null
+    wait $u 2>/dev/null
+    exit 0
+' sh "$WORK/dnd-source" "$UI" "$WORK/hostile.lexe" >"$dnd_log" 2>&1 || dnd_code=$?
+if [ "$dnd_code" != 0 ] || ! grep -q "GUI-SMOKE: the drop opened the installer" "$dnd_log"; then
+    echo "---- drag-and-drop output ----"; sed 's/^/    /' "$dnd_log" >&2
+    die "dropping a .lexe on the console did not open the installer (exit $dnd_code)"
+fi
+bad=$(offending "$dnd_log")
+if [ -n "$bad" ]; then
+    echo "---- drag-and-drop offending lines ----"; printf '%s\n' "$bad" | sed 's/^/    /' >&2
+    die "the drag-and-drop case emitted GTK/Pango warnings"
+fi
+GUI_CASES_PASSED=$((GUI_CASES_PASSED + 1))
+ok "dropping a .lexe on the console opened the installer"
+
 # Zero cases is a failure, not a pass. A lane that discovered nothing to do has
 # proved nothing, and saying "passed" over it is the ninth-instance pattern.
 if [ "$GUI_CASES_ATTEMPTED" -eq 0 ]; then
